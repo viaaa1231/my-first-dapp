@@ -1,0 +1,35 @@
+{
+  "language": "Solidity",
+  "sources": {
+    "contracts/CZYToken.sol": {
+      "content": "// SPDX-License-Identifier: MIT\r\npragma solidity >=0.6.10 <0.8.20;\r\n\r\n// CZYToken：符合ERC-20标准，支持转账、授权、铸造\r\ncontract CZYToken {\r\n    // 代币核心属性（私有，通过接口暴露）\r\n    string private _tokenName;\r\n    string private _tokenSymbol;\r\n    uint8 private _tokenDecimals;\r\n    uint256 private _totalTokenSupply;\r\n\r\n    // 账户信息结构体：余额 + 授权记录\r\n    struct AccountInfo {\r\n        uint256 balance;          // 账户余额\r\n        mapping(address => uint256) allowed; // 授权额度（地址→额度）\r\n    }\r\n\r\n    // 地址→账户信息映射\r\n    mapping(address => AccountInfo) private _userAccounts;\r\n\r\n    // ERC-20标准事件：转账、授权记录\r\n    event Transfer(address indexed from, address indexed to, uint256 value);\r\n    event Approval(address indexed owner, address indexed spender, uint256 value);\r\n\r\n    // 修饰符：校验地址非零\r\n    modifier validAddr(address addr) {\r\n        require(addr != address(0), \"CZYToken: invalid zero address\");\r\n        _;\r\n    }\r\n\r\n    // 修饰符：校验余额充足\r\n    modifier sufficientBal(address addr, uint256 amount) {\r\n        require(_userAccounts[addr].balance >= amount, \"CZYToken: insufficient balance\");        _;\r\n    }\r\n\r\n    // 构造函数：初始化代币，向部署者分配100万枚（18位精度）\r\n    constructor(string memory name_, string memory symbol_) public {\r\n        _tokenName = name_;\r\n        _tokenSymbol = symbol_;\r\n        _tokenDecimals = 18;\r\n        _totalTokenSupply = 1000000 * 10 ** uint256(_tokenDecimals);\r\n        _userAccounts[msg.sender].balance = _totalTokenSupply;\r\n        emit Transfer(address(0), msg.sender, _totalTokenSupply);\r\n    }\r\n\r\n    // 获取代币名称\r\n    function name() public view returns (string memory) {\r\n        return _tokenName;\r\n    }\r\n\r\n    // 获取代币符号\r\n    function symbol() public view returns (string memory) {\r\n        return _tokenSymbol;\r\n    }\r\n\r\n    // 获取代币精度（18位）\r\n    function decimals() public view returns (uint8) {\r\n        return _tokenDecimals;\r\n    }\r\n\r\n    // 获取总发行量\r\n    function totalSupply() public view returns (uint256) {\r\n        return _totalTokenSupply;\r\n    }\r\n\r\n    // 查询指定地址余额\r\n    function balanceOf(address account) public view validAddr(account) returns (uint256) {\r\n        return _userAccounts[account].balance;\r\n    }\r\n\r\n    // 直接转账：调用者→接收者\r\n    function transfer(address recipient, uint256 amount) \r\n        public \r\n        validAddr(recipient) \r\n        sufficientBal(msg.sender, amount) \r\n        returns (bool) \r\n    {\r\n        _userAccounts[msg.sender].balance -= amount;\r\n        _userAccounts[recipient].balance += amount;\r\n        emit Transfer(msg.sender, recipient, amount);\r\n        return true;\r\n    }\r\n\r\n    // 授权第三方使用代币\r\n    function approve(address spender, uint256 amount) \r\n        public \r\n        validAddr(spender) \r\n        returns (bool) \r\n    {\r\n        _userAccounts[msg.sender].allowed[spender] = amount;\r\n        emit Approval(msg.sender, spender, amount);\r\n        return true;\r\n    }\r\n\r\n    // 查询授权剩余额度\r\n    function allowance(address owner, address spender) \r\n        public \r\n        view \r\n        validAddr(owner) \r\n        validAddr(spender) \r\n        returns (uint256) \r\n    {\r\n        return _userAccounts[owner].allowed[spender];\r\n    }\r\n\r\n    // 代转账：第三方用授权额度转账（sender→recipient）\r\n    function transferFrom(address sender, address recipient, uint256 amount) \r\n        public \r\n        validAddr(sender) \r\n        validAddr(recipient) \r\n        sufficientBal(sender, amount) \r\n        returns (bool) \r\n    {\r\n        require(_userAccounts[sender].allowed[msg.sender] >= amount, \"CZYToken: insufficient allowance\");\r\n        \r\n        _userAccounts[sender].balance -= amount;\r\n        _userAccounts[recipient].balance += amount;\r\n        _userAccounts[sender].allowed[msg.sender] -= amount;\r\n        emit Transfer(sender, recipient, amount);\r\n        return true;\r\n    }\r\n\r\n    // 铸造代币：向指定地址新增发行\r\n    function mint(address mintTo, uint256 mintAmount) \r\n        public \r\n        validAddr(mintTo) \r\n    {\r\n        _totalTokenSupply += mintAmount;\r\n        _userAccounts[mintTo].balance += mintAmount;\r\n        emit Transfer(address(0), mintTo, mintAmount);\r\n    }\r\n}"
+    }
+  },
+  "settings": {
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    },
+    "outputSelection": {
+      "*": {
+        "*": [
+          "abi",
+          "evm.bytecode",
+          "evm.deployedBytecode",
+          "evm.methodIdentifiers",
+          "metadata",
+          "devdoc",
+          "userdoc",
+          "storageLayout",
+          "evm.gasEstimates"
+        ],
+        "": [
+          "ast"
+        ]
+      }
+    },
+    "metadata": {
+      "useLiteralContent": true
+    }
+  }
+}
